@@ -1,3 +1,16 @@
+/*
+LEEWAY HEADER — DO NOT REMOVE
+REGION: LEEWAY.VOICE_FABRIC.REALTIME
+TAG: LEEWAY.VOICE_FABRIC.CONVERSATION_PIPELINE
+5WH:
+WHAT = Existing governed conversation and speech output adapter.
+WHY = Fence late speech after explicit stop without discarding shared model preparation.
+WHO = LeeWay Voice Fabric owner and authorized outside support contributor.
+WHERE = src/realtime-conversation-pipeline.mjs
+WHEN = 2026-12-10 cancellation repair.
+HOW = Per-output generation checks across preparation, dispatch and completion.
+LICENSE: Existing repository terms unchanged.
+*/
 const DEFAULT_VOICE_PACKAGE_ID = 'agent-lee-voice-one';
 const DEFAULT_VOICE_PROVIDER = 'chatterbox';
 
@@ -59,7 +72,7 @@ export function createVoiceSdkOutput({
   assertString(provider, 'provider');
 
   let prepared;
-  let stopped = false;
+  let generation = 0;
   let playing = false;
   const removeStateListener = typeof client.on === 'function'
     ? client.on('voice.state', state => {
@@ -88,7 +101,6 @@ export function createVoiceSdkOutput({
 
   const prepare = () => {
     if (prepared) return prepared;
-    stopped = false;
     prepared = (async () => {
       emitSafely(onEvent, {type: 'voice.prepare.started', voicePackageId, provider});
       await client.connect();
@@ -109,7 +121,7 @@ export function createVoiceSdkOutput({
   };
 
   const stop = async () => {
-    stopped = true;
+    generation += 1;
     playing = false;
     try { return await client.stop(); }
     finally { emitSafely(onEvent, {type: 'voice.playout.stopped', voicePackageId}); }
@@ -118,31 +130,38 @@ export function createVoiceSdkOutput({
   const speak = async ({text, signal, turnId} = {}) => {
     assertString(text, 'text');
     if (signal?.aborted) throw signal.reason ?? makeAbortError('Voice output was cancelled.');
-    stopped = false;
+    const epoch = ++generation;
+    const assertCurrent = () => {
+      if (signal?.aborted || epoch !== generation) throw signal?.reason ?? makeAbortError('Voice output was cancelled.');
+    };
     playing = false;
     const status = await prepare();
-    if (signal?.aborted) throw signal.reason ?? makeAbortError('Voice output was cancelled.');
+    assertCurrent();
     verify(status, 'playout');
 
     let rejectCancelled;
     const cancelled = new Promise((_, reject) => { rejectCancelled = reject; });
     const onAbort = () => {
-      void stop().catch(() => {});
+      if (epoch === generation) void stop().catch(() => {});
       rejectCancelled(signal.reason ?? makeAbortError('Voice output was cancelled.'));
     };
     signal?.addEventListener('abort', onAbort, {once: true});
     emitSafely(onEvent, {type: 'voice.playout.requested', turnId, text, voicePackageId, provider: status.provider});
-    const operation = Promise.resolve().then(() => client.speak(text, {allowFallback}));
+    const operation = Promise.resolve().then(() => {
+      assertCurrent();
+      return client.speak(text, {allowFallback});
+    });
     // Always observe a provider's late settlement after cancellation.
     operation.catch(() => {});
     try {
       const result = signal ? await Promise.race([operation, cancelled]) : await operation;
-      if (stopped || signal?.aborted) throw signal?.reason ?? makeAbortError('Voice output was cancelled.');
+      assertCurrent();
       const finalStatus = verify(await client.status(), 'completed playout');
+      assertCurrent();
       emitSafely(onEvent, {type: 'voice.playout.completed', turnId, text, voicePackageId, provider: finalStatus.provider});
       return {renderedText: text, voicePackageId, provider: finalStatus.provider, result};
     } finally {
-      playing = false;
+      if (epoch === generation) playing = false;
       signal?.removeEventListener('abort', onAbort);
     }
   };
