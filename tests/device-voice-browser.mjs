@@ -1,4 +1,16 @@
 /*
+LEEWAY HEADER — DO NOT REMOVE
+REGION: LEEWAY.VOICE_FABRIC.TESTS
+TAG: LEEWAY.VOICE_FABRIC.DEVICE_VOICE_BROWSER_GATE
+5WH:
+WHAT = Real-browser device-aware voice qualification test.
+WHY = Require measured non-silent waveform evidence without mistaking system voice availability for synthesis.
+WHO = LeeWay Voice Fabric source owner; Creator-authorized outside support contribution.
+WHERE = tests/device-voice-browser.mjs
+WHEN = 2026-12-10 test-contract repair; original test preserved.
+HOW = Match the existing waveform evidence event and retain original thresholds and negative checks.
+LICENSE: Existing repository terms unchanged.
+
 Real-browser gate for the device-aware voice path. Serves this checkout over
 http://127.0.0.1, loads the real bridge in Chromium, and measures:
   1. probeDevice reports an honest profile and a provider plan
@@ -52,12 +64,12 @@ try{
     client.destroy();return {profile,test,status,spoke,speakError};})()`));
   console.log('PROFILE tier=%s can=%s',first.profile.profile.tier,JSON.stringify(first.profile.profile.can));
   console.log('PLAN',JSON.stringify(first.profile.plan.providers));
-  console.log('SELFTEST',JSON.stringify(first.test.steps.map(s=>({check:s.check,ok:s.ok,provider:s.provider,device:s.device,peak:s.peak,error:s.error}))));
+  console.log('SELFTEST',JSON.stringify(first.test.steps.map(s=>({check:s.check,ok:s.ok,provider:s.provider,device:s.device,peak:s.peak,seconds:s.seconds,error:s.error}))));
   must(first.profile.profile.schema==='leeway.voice.device-profile/v1','device profile schema is reported');
   must(first.profile.plan.providers.some(p=>p.provider==='kokoro'),'plan includes the Kokoro engine on this device');
   must(first.test.ok===true,'self-test passes every check',first.test.steps.filter(s=>!s.ok));
   must(first.test.provider==='kokoro'&&first.test.fallback===null,'self-test ran on Kokoro with no fallback',first.test.fallback);
-  const synth=first.test.steps.find(s=>s.check==='synthesis');
+  const synth=first.test.steps.find(s=>s.check==='waveform-non-silent');
   must(synth?.ok&&synth.peak>0.01&&synth.seconds>0.3,'Kokoro synthesised measurable, non-silent audio',synth);
   must(first.spoke?.completed===true&&first.spoke.provider==='kokoro',`speak() completed on Kokoro`,first.speakError);
   must(first.status.provider==='kokoro'&&first.status.ready===true&&first.status.lastError===null,'status reports a ready Kokoro engine');
