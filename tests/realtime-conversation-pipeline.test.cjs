@@ -1,3 +1,16 @@
+/*
+LEEWAY HEADER — DO NOT REMOVE
+REGION: LEEWAY.VOICE_FABRIC.TESTS
+TAG: LEEWAY.VOICE_FABRIC.REALTIME_CANCELLATION
+5WH:
+WHAT = Regression tests for governed conversation and explicit speech cancellation.
+WHY = Prevent stale speech dispatch and retain shared preparation after a stop.
+WHO = LeeWay Voice Fabric owner and authorized outside support contributor.
+WHERE = tests/realtime-conversation-pipeline.test.cjs
+WHEN = 2026-12-10 cancellation regression addition.
+HOW = Exercise the existing SDK output with deterministic deferred preparation and dispatch.
+LICENSE: Existing repository terms unchanged.
+*/
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -235,4 +248,47 @@ test('Voice SDK output rejects an unapproved fallback before speech', async () =
   assert.equal(speaks, 0);
 });
 
+test('explicit stop during shared preparation fences stale speech without discarding preparation', async () => {
+  const {createVoiceSdkOutput} = await modules();
+  let releasePrepare, preparing = false;
+  const spoken = [];
+  let prepares = 0, stops = 0;
+  const status = {ready:true, selectedVoiceId:'agent-lee-voice-one', provider:'chatterbox'};
+  const client = {
+    async connect() {},
+    async selectVoice() { return status; },
+    async prepare() { prepares++; preparing = true; await new Promise(resolve => { releasePrepare = resolve; }); return status; },
+    async status() { return status; },
+    async speak(text) { spoken.push(text); return {}; },
+    async stop() { stops++; },
+  };
+  const output = createVoiceSdkOutput({client});
+  const stale = output.speak({text:'stale response'});
+  const staleRejected = assert.rejects(stale, {name:'AbortError'});
+  await waitFor(() => preparing, 'voice preparation');
+  await output.stop();
+  const current = output.speak({text:'current response'});
+  releasePrepare();
+  await staleRejected;
+  await current;
+  assert.deepEqual(spoken, ['current response']);
+  assert.equal(prepares, 1);
+  assert.equal(stops, 1);
+});
 
+test('stop between speech admission and deferred provider dispatch prevents stale audio', async () => {
+  const {createVoiceSdkOutput} = await modules();
+  const status = {ready:true, selectedVoiceId:'agent-lee-voice-one', provider:'chatterbox'};
+  let speaks = 0, stops = 0, output;
+  const client = {
+    async connect() {}, async selectVoice() { return status; },
+    async prepare() { return status; }, async status() { return status; },
+    async speak() { speaks++; return {}; }, async stop() { stops++; },
+  };
+  output = createVoiceSdkOutput({client, onEvent(event) {
+    if (event.type === 'voice.playout.requested') void output.stop();
+  }});
+  await assert.rejects(output.speak({text:'do not play'}), {name:'AbortError'});
+  assert.equal(speaks, 0);
+  assert.equal(stops, 1);
+});
