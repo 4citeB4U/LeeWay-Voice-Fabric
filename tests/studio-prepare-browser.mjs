@@ -41,7 +41,7 @@ const report = {scope: 'ACTUAL_BROWSER_PREPARATION_CANCELLATION_WITH_HELD_WORKER
   modelDownload: 'NOT_STARTED', providerExecution: 'NOT_EXECUTED',
   sourceSha256: Object.fromEntries([...sources].map(([name, bytes]) => [name, createHash('sha256').update(bytes).digest('hex')])),
   checks: [], pageErrors: [], blockedExternalRequests: []};
-const mime = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.wav':'audio/wav'};
+const mime = {'.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.wav':'audio/wav'};
 const server = createServer(async (request, response) => {
   try {
     const pathname = new URL(request.url, 'http://localhost').pathname;
