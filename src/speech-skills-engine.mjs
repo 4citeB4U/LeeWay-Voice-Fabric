@@ -109,7 +109,8 @@ export function chunkProsody(text, mode, epoch, {maxChars = 220} = {}) {
   if (!Number.isInteger(epoch) || epoch < 0) throw new TypeError('INVALID_SESSION_EPOCH');
   if (!Number.isInteger(maxChars) || maxChars < 32 || maxChars > 1000) throw new RangeError('INVALID_MAX_CHARS');
   const normalized = text.replace(/\s+/g, ' ').trim();
-  const sentences = normalized.match(/[^.!?]+[.!?]?(?:\s+|$)/g) ?? [normalized];
+  const abbreviationSafe = normalized.replace(/\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc)\.|\b(?:e\.g|i\.e)\./gi, value => value.replace(/\./g, '\uE000'));
+  const sentences = abbreviationSafe.split(/(?<=[.!?])\s+(?=[A-Z“"'(])/u).map(value => value.replace(/\uE000/g, '.'));
   const segments = [];
   for (const sentence of sentences) {
     const value = sentence.trim();
