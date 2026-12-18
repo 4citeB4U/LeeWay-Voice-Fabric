@@ -53,6 +53,25 @@ general Agent Lee reasoning, canonical Formula evaluation, human hearing, echo
 cancellation or production-quality full duplex. The physical conversation and
 barge-in gate remains pending.
 
+## Agent Lee speech-skills specialist — 2026-12-18
+
+`src/speech-skills-engine.mjs` and `runtime/agent-lee-speech-profile.v1.json` add a task-scoped speech policy layer. The matching canonical Agent Skills specialist is `leeway-speech-skills-engine`; it composes with the mandatory dialect/executive-presence core and the existing `leeway-voice-fabric` skill.
+
+The layer:
+- selects diplomatic brief, chief-of-staff cadence or storyteller dispatch using receipt state;
+- forces diplomatic brief when receipt evidence is missing;
+- disables steering vectors for conflict status and caps storyteller mode for open gaps;
+- rejects numeric/tag/protected-token mismatches before synthesis;
+- chunks speech at clause/sentence boundaries;
+- validates pace, pitch, exaggeration and volume ranges;
+- exposes an optional approved-model ONNX embedding adapter.
+
+The supplied adapter/steering weights and evaluation thresholds are configuration targets only. This repository has not established renderer support for all steering controls, and no measured clarity/caricature/fact-mutation evaluation is claimed.
+
+**Interruption ownership remains unchanged:** `RealtimeVoiceSession` alone owns epochs and generation AbortSignals. The speech specialist consumes that session state and never creates a parallel epoch machine.
+
+This is an exported, tested candidate module. It is not yet imported into the existing production Studio or Pages runtime. Existing Voice Fabric voice package/provider selection and cancellation contracts remain authoritative.
+
 ## First gate
 
 `src/realtime-voice-session.mjs` establishes the first integration boundary:

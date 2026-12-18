@@ -1,0 +1,61 @@
+{
+  "schema_version": "0.1.0",
+  "profile_id": "LEEWAY.AGENT_LEE.SPEECH_PROFILE.V1",
+  "authority": "Creator/Human Authority > LeeWay Standards > Voice Fabric contracts",
+  "agent": "agent-lee",
+  "voice_package_id": "agent-lee-voice-one",
+  "modes": {
+    "diplomatic_brief": {
+      "adapter_weight": 0.15,
+      "steering_alpha": 0.0,
+      "cadence_lock": "strict_prose"
+    },
+    "chief_of_staff_cadence": {
+      "adapter_weight": 0.55,
+      "steering_alpha": 0.25,
+      "cadence_lock": "measured_verse"
+    },
+    "storyteller_dispatch": {
+      "adapter_weight": 0.85,
+      "steering_alpha": 0.4,
+      "cadence_lock": "narrative_arc"
+    }
+  },
+  "fallback_rules": {
+    "on_missing_receipt": "force_diplomatic_brief",
+    "on_numeric_or_tag_mismatch": "reject_and_regenerate",
+    "on_conflict_status": "disable_steering_vectors",
+    "on_open_gap_storyteller": "cap_chief_of_staff_cadence"
+  },
+  "eval_gates": {
+    "fact_mutation_rate_max": 0.0,
+    "caricature_flag_rate_max": 0.02,
+    "min_clarity_rubric_score": 4.2
+  },
+  "acoustic_controls": {
+    "pace": {"min": 0.7, "max": 1.4, "default": 1.0},
+    "pitch_semitones": {"min": -6, "max": 6, "default": 0},
+    "exaggeration": {"min": 0.0, "max": 1.0, "default": 0.25},
+    "volume": {"min": 0.0, "max": 1.0, "default": 0.8}
+  },
+  "runtime_boundaries": {
+    "epoch_authority": "RealtimeVoiceSession",
+    "abort_signal_authority": "RealtimeVoiceSession",
+    "speaker_embedding_default": "DISABLED",
+    "speaker_embedding_storage": "EPHEMERAL_MEMORY_ONLY",
+    "onnx_runtime": "OPTIONAL_ADAPTER",
+    "renderer_capability_claims": "REQUIRE_RUNTIME_CAPABILITY_READBACK"
+  },
+  "_leeway_header": {
+    "region": "LEEWAY.VOICE_FABRIC.AGENT_LEE.SPEECH",
+    "tag": "CONFIG.AGENT_LEE.SPEECH_PROFILE.V1",
+    "five_wh": {
+      "what": "Define receipt-aware Agent Lee spoken delivery modes and acoustic profile.",
+      "why": "Apply LeeWay dialect and executive presence to speech while protecting factual integrity.",
+      "who": "Agent Lee; Voice Fabric; authorized LeeWay contributors.",
+      "where": "runtime/agent-lee-speech-profile.v1.json",
+      "when": "2026-12-18",
+      "how": "Declarative mode profile, receipt fallbacks, acoustic ranges and evaluation thresholds."
+    }
+  }
+}
