@@ -177,8 +177,8 @@ export async function* streamSpeechChunks({
     }
   }
 }
-export function createOnnxSpeakerEmbeddingExtractor({sessionFactory, modelResolver, maxSamples = 480000} = {}) {
-  if (typeof sessionFactory !== 'function' || typeof modelResolver !== 'function') {
+export function createOnnxSpeakerEmbeddingExtractor({sessionFactory, modelResolver, tensorFactory, maxSamples = 480000} = {}) {
+  if (typeof sessionFactory !== 'function' || typeof modelResolver !== 'function' || typeof tensorFactory !== 'function') {
     throw new TypeError('APPROVED_ONNX_SESSION_AND_MODEL_RESOLVER_REQUIRED');
   }
   return async function extractSpeakerEmbedding({monoPcm, modelId, executionProviders = ['wasm']} = {}) {
@@ -194,7 +194,8 @@ export function createOnnxSpeakerEmbeddingExtractor({sessionFactory, modelResolv
     const session = await sessionFactory(model.bytes, {executionProviders});
     const inputName = session.inputNames?.[0];
     if (!inputName) throw new Error('ONNX_MODEL_INPUT_MISSING');
-    const output = await session.run({[inputName]: {data: monoPcm, dims: [1, monoPcm.length], type: 'float32'}});
+    const tensor = tensorFactory(monoPcm, [1, monoPcm.length]);
+    const output = await session.run({[inputName]: tensor});
     const outputName = session.outputNames?.[0];
     const raw = output?.[outputName]?.data;
     if (!raw || typeof raw.length !== 'number' || raw.length < 1) throw new Error('SPEAKER_EMBEDDING_OUTPUT_MISSING');
